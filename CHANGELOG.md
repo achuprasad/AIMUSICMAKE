@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 — 2026-11-28
 
 ### Added (Malayalam Voice Studio)
 - **Emotion recorder** (*My voices → Record emotions*): every tone has an everyday Malayalam line written for that
