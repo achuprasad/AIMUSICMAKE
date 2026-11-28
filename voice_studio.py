@@ -254,7 +254,8 @@ def render(params, report, client, previous=None, cancelled=lambda: False):
         try:
             client.call("generate", items=[it], on_event=progress)
         except VoiceEngineError as e:
-            if "Stopped" in str(e) or "stopped unexpectedly" in str(e) or "not installed" in str(e):
+            if ("Stopped" in str(e) or "stopped unexpectedly" in str(e) or "not installed" in str(e)
+                    or "out of memory" in str(e)):                 # retrying every line can't help: stop with the reason
                 raise
             try:                                                    # one retry, a different take
                 client.call("generate", items=[{**it, "seed": int(it["seed"]) + 7919}], on_event=progress)
@@ -269,6 +270,10 @@ def render(params, report, client, previous=None, cancelled=lambda: False):
     report(0.92, "Shaping tones and joining lines...")
     for i in todo:
         raw = folder / "lines" / f"{i:03d}.raw.wav"
+        if not raw.is_file():                                   # never crash the whole story over one line
+            sf.write(raw, np.zeros(int(0.3 * SR), np.float32), SR, subtype="PCM_16")
+            warnings.append(f"Line {i + 1} could not be spoken and was left silent. Try Regenerate.")
+            lines[i]["failed"] = True
         w, _ = sf.read(raw, dtype="float32")
         y = _shape_line(w, lines[i], req, exact[i])
         sf.write(folder / "lines" / f"{i:03d}.wav", y, SR, subtype="PCM_16")

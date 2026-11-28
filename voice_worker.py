@@ -28,6 +28,8 @@ MARK = "@@mixlumo@@ "
 MODEL_ID = os.environ.get("MIXLUMO_VOICE_MODEL", "k2-fsa/OmniVoice")
 IDLE = float(os.environ.get("MIXLUMO_VOICE_IDLE_S", "300"))
 FAKE = os.environ.get("MIXLUMO_VOICE_FAKE") == "1"       # test-only stand-in synthesiser (no model, no GPU)
+OOM_MESSAGE = ("The graphics card is out of memory. Another program is using it: close other Mixlumo windows, "
+               "games or video apps, then try again.")
 SR = 24000
 # The worker runs with python -I, which ignores PYTHONIOENCODING: set UTF-8 explicitly, or Malayalam text from the
 # app arrives garbled on Windows (cp1252) and the transcript of a voice profile is silently wrong.
@@ -145,10 +147,14 @@ class Engine:
             text = str(it.get("text", "")).strip()
             if not text:
                 raise UserError(f"Line {i + 1} is empty.")
+            if it.get("profile") and not os.path.isfile(it["profile"]):
+                raise FileNotFoundError(2, "voice sample not found", it["profile"])
             t = time.time()
             if FAKE:
                 if text == "__crash__":           # test hook (fake mode only): simulate a hard crash mid-job
                     os._exit(3)
+                if "__oom__" in text:             # test hook (fake mode only): the GPU is full
+                    raise RuntimeError("CUDA out of memory. Tried to allocate 1.14 GiB")
                 if "__nosound__" in text:         # test hook (fake mode only): the model returns no audio
                     raise UserError(f"The voice model returned no sound for: {text[:60]}")
                 n = int(SR * (0.25 + 0.06 * len(text) / max(float(it.get("speed") or 1.0), 0.1)))
@@ -171,8 +177,7 @@ class Engine:
                     w = np.asarray(self.model.generate(**kw)[0], np.float32).reshape(-1)
                 except torch.OutOfMemoryError:
                     torch.cuda.empty_cache()
-                    raise UserError("The GPU ran out of memory. Close other GPU apps (games, browsers with video) "
-                                    "or split very long lines, then try again.") from None
+                    raise UserError(OOM_MESSAGE) from None
             if len(w) == 0:
                 raise UserError(f"The voice model returned no sound for: {text[:60]}")
             if not np.isfinite(w).all():
@@ -196,17 +201,23 @@ def _watch_idle(last):
 def main():
     eng = Engine()
     last = [time.time()]
+    current = [None]                           # the id of the request being answered
+
+    def reply(d):                              # every message carries the request id, so a reply can never be
+        send({**d, "rid": current[0]})         # taken for the answer to a later request
     threading.Thread(target=_watch_idle, args=(last,), daemon=True).start()
     for raw in sys.stdin:                      # ends when the parent closes the pipe or dies
         line = raw.strip()
         if not line:
             continue
         last[0] = time.time()
+        current[0] = None
         try:
             msg = json.loads(line)
+            current[0] = msg.get("rid")
             cmd = msg.get("cmd")
             if cmd == "quit":
-                send({"done": True, "ok": True})
+                reply({"done": True, "ok": True})
                 return
             if cmd == "ping":
                 res = {"info": eng.info, "loaded": eng.model is not None}
@@ -218,15 +229,27 @@ def main():
             elif cmd == "make_profile":
                 res = eng.make_profile(msg["ref"], msg.get("text", ""), msg["out"])
             elif cmd == "generate":
-                res = eng.generate(msg["items"], send)
+                res = eng.generate(msg["items"], reply)
             else:
                 raise UserError(f"unknown command {cmd!r}")
-            send({"done": True, "ok": True, **res})
+            reply({"done": True, "ok": True, **res})
         except UserError as e:
-            send({"done": True, "ok": False, "user": True, "error": str(e)})
+            reply({"done": True, "ok": False, "user": True, "error": str(e)})
+        except FileNotFoundError as e:         # e.g. a voice deleted while it was being used
+            reply({"done": True, "ok": False, "user": True,
+                   "error": f"A file the voice needs is missing ({os.path.basename(str(e.filename or ''))}). "
+                            "Was the voice deleted? Choose another voice and try again."})
         except Exception as e:
             traceback.print_exc()
-            send({"done": True, "ok": False, "user": False, "error": f"{type(e).__name__}: {e}"[:800]})
+            if type(e).__name__ == "OutOfMemoryError" or "out of memory" in str(e).lower():
+                try:
+                    import torch
+                    torch.cuda.empty_cache()
+                except Exception:  # noqa: S110 - best effort
+                    pass
+                reply({"done": True, "ok": False, "user": True, "error": OOM_MESSAGE})
+            else:
+                reply({"done": True, "ok": False, "user": False, "error": f"{type(e).__name__}: {e}"[:800]})
         last[0] = time.time()
 
 

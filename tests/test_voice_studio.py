@@ -307,6 +307,13 @@ class TestRender:
         assert len(lines) > 1 and all(len(ln["text"]) <= vs.CHUNK for ln in lines)
         assert len({ln["seed"] for ln in lines}) == len(lines)
 
+    def test_full_gpu_stops_once_with_a_clear_reason(self, client, voices):
+        """Out of GPU memory (e.g. a second Mixlumo holding the voice model): one clear message, not a
+        technical error repeated for every line."""
+        with pytest.raises(Exception, match="graphics card is out of memory") as e:
+            vs.render({"script": "ശരി __oom__.\nരണ്ട്.\nമൂന്ന്."}, rec()[1], client)
+        assert "Tried to allocate" not in str(e.value)
+
     def test_cancel(self, client, voices):
         with pytest.raises(Exception, match="Stopped"):
             vs.render({"script": STORY}, rec()[1], client, cancelled=lambda: True)

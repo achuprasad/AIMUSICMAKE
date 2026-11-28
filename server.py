@@ -491,6 +491,7 @@ def voice_profile_delete(pid: str):
         _voice_web_block()
     if pid in voice_profiles.BUILTIN:
         raise HTTPException(400, "Built-in voices can't be deleted.")
+    _voice_busy_block()
     _voice_call(voice_profiles.delete, pid)
     print(f"voice profile {pid} deleted", flush=True)          # audit trail: the id only, never names or audio
     return {"ok": True}
@@ -502,7 +503,17 @@ def voice_tone_delete(pid: str, tone: str):
         _voice_web_block()
     if pid in voice_profiles.BUILTIN:
         raise HTTPException(400, "Built-in voices are fixed.")
+    _voice_busy_block()
     return _voice_call(voice_profiles.remove_tone, pid, tone)
+
+
+def _voice_busy_block():
+    """A voice's files must not vanish while speech is being made with them."""
+    with lock:
+        busy = any(j.get("tool") in VOICE_TOOLS and j.get("status") in ("queued", "running") for j in jobs.values())
+    if busy:
+        raise HTTPException(409, "Speech is being made right now. Wait for it to finish (or press Stop), "
+                                 "then delete the voice or sample.")
 
 
 app.mount("/files", StaticFiles(directory=engine.OUT), name="files")

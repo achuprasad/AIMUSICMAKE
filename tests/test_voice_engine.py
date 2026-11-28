@@ -69,6 +69,34 @@ def test_crash_mid_job_is_reported_and_next_call_recovers(eng, tmp_path):
     assert eng.call("ping")["ok"]                                   # the next call starts a fresh worker
 
 
+def test_stop_during_a_line_does_not_shift_later_replies(eng, tmp_path):
+    """Regression (1.3.1): Stop / a cancelled preview raised inside on_event and left the worker's final reply in
+    the queue; the next request read it as its own answer and returned without making its file, so a later story
+    crashed with 'Error opening …000.raw.wav'."""
+    def stop(_):
+        raise ve.VoiceEngineError("Stopped.")
+    with pytest.raises(ve.VoiceEngineError, match="Stopped"):
+        eng.call("generate", items=[{"text": "ശരി.", "out": str(tmp_path / "a.wav")}], on_event=stop)
+    for name in ("b", "c", "d"):                                    # every later request gets its own answer
+        out = tmp_path / f"{name}.wav"
+        r = eng.call("generate", items=[{"text": f"വരി {name}.", "out": str(out)}])
+        assert r["items"][0]["out"] == str(out) and out.is_file()
+
+
+def test_late_replies_from_an_earlier_request_are_ignored(eng, tmp_path):
+    eng.call("ping")
+    eng._q.put({"done": True, "ok": True, "rid": "an-earlier-request", "items": []})   # a stale reply
+    out = tmp_path / "x.wav"
+    r = eng.call("generate", items=[{"text": "ശരി.", "out": str(out)}])
+    assert r["items"] and out.is_file()
+
+
+def test_missing_voice_file_is_a_clear_message(eng, tmp_path):
+    with pytest.raises(ve.VoiceEngineError, match="Was the voice deleted"):
+        eng.call("generate", items=[{"text": "ശരി.", "out": str(tmp_path / "x.wav"),
+                                     "profile": str(tmp_path / "gone" / "neutral.pt")}])
+
+
 def test_worker_that_died_while_idle_is_restarted_silently(eng):
     eng.call("ping")
     eng.proc.kill()

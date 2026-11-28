@@ -7,6 +7,7 @@ import queue
 import subprocess
 import sys
 import threading
+import uuid
 from pathlib import Path
 
 MARK = "@@mixlumo@@ "
@@ -79,12 +80,14 @@ class VoiceEngine:
             proc = self.proc
             if proc is None or proc.stdin is None:
                 raise VoiceEngineError("The voice engine could not be started.")
+            rid = uuid.uuid4().hex
             try:
-                proc.stdin.write(json.dumps({"cmd": cmd, **args}, ensure_ascii=False) + "\n")
+                proc.stdin.write(json.dumps({"cmd": cmd, "rid": rid, **args}, ensure_ascii=False) + "\n")
                 proc.stdin.flush()
             except OSError:
                 self.proc = None
                 raise VoiceEngineError("The voice engine stopped unexpectedly. Please try again.") from None
+            stopped = None              # an exception from on_event (e.g. Stop): raised once the worker has finished
             while True:
                 try:
                     msg = self._q.get(timeout=timeout or self.timeout)
@@ -96,13 +99,20 @@ class VoiceEngine:
                     self.proc = None
                     raise VoiceEngineError(f"The voice engine stopped unexpectedly (exit code {code}). "
                                            "Please try again; see logs/voice-worker.log.")
+                if msg.get("rid") != rid:   # a late reply to an earlier request: never the answer to this one
+                    continue
                 if msg.get("done"):
+                    if stopped is not None:
+                        raise stopped
                     if not msg.get("ok"):
                         raise VoiceEngineError(msg.get("error") if msg.get("user") else
                                                f"Voice engine error: {msg.get('error')}")
                     return msg
-                if on_event:
-                    on_event(msg)
+                if on_event and stopped is None:
+                    try:
+                        on_event(msg)
+                    except Exception as e:  # keep reading to this request's end, so nothing is left in the queue
+                        stopped = e
 
     def _kill(self):
         if self.proc is not None:

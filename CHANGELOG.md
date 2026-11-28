@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed (Malayalam Voice Studio)
+- **"LibsndfileError: Error opening … 000.raw.wav"** after pressing Stop, or after Live preview replaced a preview
+  that was still being made. The voice engine's reply to the stopped request stayed queued, and the next request
+  took it as its own answer and skipped its line. Every request now carries an id, a stopped request is read to its
+  end, and a line that is still missing is left silent with a warning instead of failing the whole story.
+- A voice deleted while a story was using it made lines fail with a technical "file not found". Deleting a voice or
+  a sample now waits until no speech is being made, and a missing sample gives a clear message.
+- **Out of GPU memory** (for example a second Mixlumo window holding the voice model) stops once with a clear reason,
+  instead of a long technical error repeated for every line.
+
 ## 1.3.1 — 2026-11-28
 
 ### Added (Malayalam Voice Studio)

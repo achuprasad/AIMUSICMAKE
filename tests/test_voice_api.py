@@ -181,6 +181,31 @@ def test_web_mode_disables_the_voice_studio(client, monkeypatch):
     assert client.get("/api/voice/status").json()["available"] is True
 
 
+def test_voices_cannot_be_deleted_while_speech_is_made(client, monkeypatch):
+    """Deleting the voice a running story uses made its lines fail (the worker found no sample file)."""
+    monkeypatch.setitem(server.jobs, "busy-test", {"id": "busy-test", "tool": "voice", "status": "running"})
+    r = client.delete("/api/voice/profiles/0123456789ab")
+    assert r.status_code == 409 and "Wait for it to finish" in r.json()["detail"]
+    assert client.delete("/api/voice/profiles/0123456789ab/tones/angry").status_code == 409
+    server.jobs.pop("busy-test")
+    assert client.delete("/api/voice/profiles/0123456789ab").status_code == 404    # not busy: normal answer
+
+
+def test_stopped_story_then_new_story_speaks_every_line(client):
+    """Regression (1.3.1): after Stop, the next story lost lines and failed with 'Error opening …raw.wav'."""
+    r = client.post("/api/jobs", json={"tool": "voice", "params": {"script": "\n".join(["ശരി."] * 30)}})
+    jid = r.json()["id"]
+    for _ in range(200):
+        if client.get(f"/api/jobs/{jid}").json()["status"] == "running":
+            break
+        time.sleep(0.05)
+    client.post(f"/api/jobs/{jid}/cancel")
+    j = run(client, "voice", {"script": "ഒന്ന്.\nരണ്ട്.\nമൂന്ന്.\nനാല്.", "format": "wav"})
+    assert j["status"] == "done", j.get("error")
+    v = j["result"]["voice"]
+    assert v["warnings"] == [] and all(ln["seconds"] and ln["seconds"] > 0.3 for ln in v["lines"])
+
+
 def test_release_gpu_stops_the_voice_engine(client):
     run(client, "voice", {"script": "ശരി."})
     assert server.voice.alive
