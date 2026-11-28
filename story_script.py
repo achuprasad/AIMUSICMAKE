@@ -30,6 +30,15 @@ EMOTIONS = {
     "confused": "confused", "proudly": "proud", "proud": "proud", "confident": "confident", "deadpan": "deadpan",
     "sarcastic": "sarcastic", "sarcastically": "sarcastic", "romantic": "romantic", "dramatically": "dramatic",
     "dramatic": "dramatic", "whispers": "whisper", "whispering": "whisper", "whisper": "whisper",
+    "serious": "serious", "seriously": "serious", "gravely": "serious", "sternly": "serious",
+    "nervous": "nervous", "nervously": "nervous", "anxious": "nervous", "anxiously": "nervous", "worried": "nervous",
+    "softly": "calm", "gently": "calm", "quietly": "calm", "soft": "calm", "gentle": "calm",
+    "cheerfully": "happy", "joyfully": "happy", "excitement": "excited", "shouting": "angry", "shouts": "angry",
+    "yelling": "angry", "furiously": "angry", "sobbing": "crying", "sobs": "crying", "cries": "crying",
+    "tearfully": "crying", "terrified": "fearful", "fearfully": "fearful", "amazed": "surprised",
+    "astonished": "surprised", "curiously": "confused", "puzzled": "confused", "lovingly": "romantic",
+    "tenderly": "romantic", "mockingly": "sarcastic", "firmly": "confident", "confidently": "confident",
+    "calmly": "calm",
 }
 EFFECTS = {"dragon voice": "monster", "monster voice": "monster", "robot voice": "robot", "echo": "echo",
            "radio voice": "radio", "phone voice": "radio"}
@@ -122,18 +131,156 @@ def parse(script, narrator="narrator"):
     return steps, warnings
 
 
-# Malayalam number words for small numbers, so digits are not skipped or read letter by letter.
-_ML_NUM = {0: "പൂജ്യം", 1: "ഒന്ന്", 2: "രണ്ട്", 3: "മൂന്ന്", 4: "നാല്", 5: "അഞ്ച്", 6: "ആറ്", 7: "ഏഴ്",
-           8: "എട്ട്", 9: "ഒമ്പത്", 10: "പത്ത്", 20: "ഇരുപത്", 50: "അമ്പത്", 100: "നൂറ്"}
+# ------------------------------------------------------------------ numbers in Malayalam words
+_UNITS = ["പൂജ്യം", "ഒന്ന്", "രണ്ട്", "മൂന്ന്", "നാല്", "അഞ്ച്", "ആറ്", "ഏഴ്", "എട്ട്", "ഒമ്പത്"]
+_TEENS = ["പത്ത്", "പതിനൊന്ന്", "പന്ത്രണ്ട്", "പതിമൂന്ന്", "പതിനാല്", "പതിനഞ്ച്", "പതിനാറ്", "പതിനേഴ്",
+          "പതിനെട്ട്", "പത്തൊമ്പത്"]
+_TENS = {2: "ഇരുപത്", 3: "മുപ്പത്", 4: "നാല്പത്", 5: "അമ്പത്", 6: "അറുപത്", 7: "എഴുപത്", 8: "എൺപത്",
+         9: "തൊണ്ണൂറ്"}
+_TENS_JOIN = {2: "ഇരുപത്തി", 3: "മുപ്പത്തി", 4: "നാല്പത്തി", 5: "അമ്പത്തി", 6: "അറുപത്തി", 7: "എഴുപത്തി",
+              8: "എൺപത്തി", 9: "തൊണ്ണൂറ്റി"}
+_HUNDREDS = {1: "നൂറ്", 2: "ഇരുനൂറ്", 3: "മുന്നൂറ്", 4: "നാനൂറ്", 5: "അഞ്ഞൂറ്", 6: "അറുനൂറ്", 7: "എഴുനൂറ്",
+             8: "എണ്ണൂറ്", 9: "തൊള്ളായിരം"}
+_HUNDREDS_JOIN = {k: (v[:-2] + "റ്റി" if v.endswith("റ്") else "തൊള്ളായിരത്തി") for k, v in _HUNDREDS.items()}
+_THOUSANDS = {1: "ആയിരം", 2: "രണ്ടായിരം", 3: "മൂവായിരം", 4: "നാലായിരം", 5: "അയ്യായിരം", 6: "ആറായിരം",
+              7: "ഏഴായിരം", 8: "എണ്ണായിരം", 9: "ഒമ്പതിനായിരം"}
+_VOWEL_SIGN = {"അ": "യ", "ആ": "യാ", "ഇ": "യി", "ഈ": "യീ", "ഉ": "യു", "എ": "യെ", "ഏ": "യേ", "ഒ": "യൊ", "ഓ": "യോ"}
+
+
+def _join(head, rest):
+    """Sandhi after a joining form ending in -ി: a vowel becomes യ+sign, പ/ത double, others attach directly."""
+    if rest[0] in _VOWEL_SIGN:
+        return head + _VOWEL_SIGN[rest[0]] + rest[1:]
+    if rest[0] in "പത":
+        return head + rest[0] + "്" + rest
+    return head + rest
+
+
+def _below_100(n):
+    if n < 10:
+        return _UNITS[n]
+    if n < 20:
+        return _TEENS[n - 10]
+    t, u = divmod(n, 10)
+    return _TENS[t] if u == 0 else _join(_TENS_JOIN[t], _UNITS[u])
+
+
+def _below_1000(n):
+    if n < 100:
+        return _below_100(n)
+    h, r = divmod(n, 100)
+    return _HUNDREDS[h] if r == 0 else _join(_HUNDREDS_JOIN[h], _below_100(r))
+
+
+def _thousand_word(k):
+    if k in _THOUSANDS:
+        return _THOUSANDS[k]
+    w = _below_1000(k)
+    if w.endswith("ത്ത്"):
+        return w[:-4] + "തിനായിരം"
+    if w.endswith("ത്"):
+        return w[:-2] + "തിനായിരം"
+    return w[:-1] + "ായിരം" if w.endswith("്") else w + "ത്തിനായിരം"
+
+
+def number_words(n):
+    """A whole number (0 .. 99,99,99,999) in Malayalam words, Indian grouping (ആയിരം, ലക്ഷം, കോടി)."""
+    if n < 1000:
+        return _below_1000(n)
+    if n < 100000:
+        k, r = divmod(n, 1000)
+        head = _thousand_word(k)
+        return head if r == 0 else _join(head[:-1] + "ത്തി", _below_1000(r))
+    if n < 10000000:
+        lakh, r = divmod(n, 100000)
+        head = ("ഒരു" if lakh == 1 else number_words(lakh)) + " ലക്ഷം"
+        return head if r == 0 else head[:-1] + "ത്തി " + number_words(r)
+    crore, r = divmod(n, 10000000)
+    head = ("ഒരു" if crore == 1 else number_words(crore)) + " കോടി"
+    return head if r == 0 else head + " " + number_words(r)
+
+
+NUM_RE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{2,3})+|\d+)(?:\.(\d+))?(?![\d,]*\d)(?:\s*(%))?"
+                    r"(?:-(ൽ|ലെ|ന്റെ|ാം|ആം)|\s*-?\s*(ന്|നു)(?![ഀ-ൿ]))?")
+_SUFFIX = {"ൽ": ("ിൽ", "ത്തിൽ"), "ലെ": ("ിലെ", "ത്തിലെ"), "ന്റെ": ("ിന്റെ", "ത്തിന്റെ"), "ാം": ("ാം", "ാമത്തെ"),
+           "ആം": ("ാം", "ാമത്തെ"), "ന്": ("ിന്", "ത്തിന്"), "നു": ("ിനു", "ത്തിനു")}
+
+
+def _attach(word, suffix):
+    """'1953-ൽ' -> '…മൂന്നിൽ', '5-ാം' -> 'അഞ്ചാം', '2000-ൽ' -> 'രണ്ടായിരത്തിൽ'."""
+    after_virama, after_m = _SUFFIX[suffix]
+    if word.endswith("്"):
+        return word[:-1] + after_virama
+    if word.endswith("ം"):
+        return word[:-1] + after_m
+    return word + suffix
 
 
 def numbers_to_words(text, warnings=None):
-    """Replace standalone digits that have a known Malayalam word; others are left as they are and reported."""
+    """Numbers become Malayalam words so they are spoken fluently: 1953, 6,00,000, 3.5, 25%. Very long digit runs
+    (phone numbers, ids) are read digit by digit."""
     def rep(m):
-        n = int(m.group(0))
-        if n in _ML_NUM:
-            return _ML_NUM[n]
-        if warnings is not None:
-            warnings.append(f"number {n} left as digits: write it in words for reliable speech")
-        return m.group(0)
-    return re.sub(r"(?<![\d.])\d+(?![\d.])", rep, text)
+        digits, frac, pct = m.group(1).replace(",", ""), m.group(2), m.group(3)
+        if len(digits) > 9:
+            words = " ".join(_UNITS[int(d)] for d in digits)
+        else:
+            words = number_words(int(digits))
+        if frac:
+            words += " പോയിന്റ് " + " ".join(_UNITS[int(d)] for d in frac)
+        words += " ശതമാനം" if pct else ""
+        suffix = m.group(4) or m.group(5)
+        return _attach(words, suffix) if suffix else words
+    def time(m):                                    # 7:30 -> ഏഴ് മുപ്പത്, 10:00 -> പത്ത് മണി
+        h, mi = int(m.group(1)), int(m.group(2))
+        return number_words(h) + (" മണി" if mi == 0 else " " + number_words(mi))
+    text = re.sub(r"(?<![\d:])(\d{1,2}):([0-5]\d)(?![\d:])(?:\s*-?\s*(ന്|നു)(?![ഀ-ൿ]))?",
+                  lambda m: _attach(time(m), m.group(3)) if m.group(3) else time(m), text)
+    return NUM_RE.sub(rep, text)
+
+
+# ------------------------------------------------------------------ fluency
+def tidy_for_speech(text):
+    """Punctuation the voice model reads smoothly: '....' -> '…', '!!!' -> '!', no doubled spaces, and a full stop
+    at the end so the sentence lands instead of trailing off."""
+    t = re.sub(r"\.{3,}|…+", "…", text)
+    t = re.sub(r"([!?])[!?]+", r"\1", t)
+    t = re.sub(r"\s*([,;:])\s*", r"\1 ", t)
+    t = re.sub(r"\s+([.!?…])", r"\1", t)
+    t = " ".join(t.split())
+    if t and t[-1] not in ".!?…\"'”’)" and not t.endswith("]"):
+        t += "."
+    return t
+
+
+_SENT_RE = re.compile(r"(?<=[.!?…।])\s+")
+
+
+def split_for_speech(text, limit=200):
+    """Split a long line into sentence-sized parts (at most `limit` characters where possible): the voice model
+    keeps a natural pace on short input but rushes or slurs very long input. Short lines are returned as is."""
+    if len(text) <= limit:
+        return [text]
+    parts, cur = [], ""
+    pieces = []
+    for s in _SENT_RE.split(text):
+        if len(s) <= limit:
+            pieces.append(s)
+            continue
+        chunk = ""                                   # a very long sentence: split at commas
+        for c in re.split(r"(?<=[,;])\s+", s):
+            if chunk and len(chunk) + 1 + len(c) > limit:
+                pieces.append(chunk)
+                chunk = c
+            else:
+                chunk = f"{chunk} {c}".strip()
+        if chunk:
+            pieces.append(chunk)
+    for p in pieces:
+        if cur and len(cur) + 1 + len(p) > limit:
+            parts.append(cur)
+            cur = p
+        else:
+            cur = f"{cur} {p}".strip()
+    if cur:
+        parts.append(cur)
+    return parts

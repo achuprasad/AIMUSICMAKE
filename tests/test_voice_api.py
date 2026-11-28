@@ -78,6 +78,13 @@ def test_clone_voice_lifecycle(client, speech_wav):
     assert j["status"] == "done" and set(j["result"]["profile"]["tones"]) == {"neutral", "sad"}
     assert client.patch(f"/api/voice/profiles/{pid}", json={"name": "My voice"}).json()["name"] == "My voice"
     assert client.delete(f"/api/voice/profiles/{pid}/tones/sad").json()["tones"].keys() == {"neutral"}
+    r = client.delete(f"/api/voice/profiles/{pid}/tones/neutral")                 # the only sample: refused
+    assert r.status_code == 400 and "only sample" in r.json()["detail"]
+    # saved for future use: listed, and it speaks your own text (a quick preview)
+    assert pid in {p["id"] for p in client.get("/api/voice/profiles").json()["items"]}
+    j = run(client, "voice", {"script": "ഇത് എന്റെ പുതിയ ശബ്ദമാണ്.", "voice": pid, "tone": "happy", "preview": True})
+    assert j["status"] == "done" and j["result"]["voice"]["preview"]
+    assert client.get(j["result"]["files"][0]["url"]).status_code == 200
     assert client.delete(f"/api/voice/profiles/{pid}").json() == {"ok": True}
     assert client.get(f"/api/voice/profiles/{pid}").status_code == 404
 
@@ -103,10 +110,12 @@ def test_profile_job_needs_an_upload(client):
 
 def test_clone_rate_limit(client, speech_wav):
     server.clone_limiter.events.clear()
-    ups = [upload(client, speech_wav) for _ in range(21)]      # each learned voice deletes its upload
+    n = server.clone_limiter.limit                               # 40: all 19 emotions with retakes fit in 10 minutes
+    assert n >= 2 * 19
+    ups = [upload(client, speech_wav) for _ in range(n + 1)]     # each learned voice deletes its upload
     codes = [client.post("/api/jobs", json={"tool": "voice_profile", "params": {"upload": u, "transcript": ML}}).status_code
              for u in ups]
-    assert codes[:20] == [200] * 20 and codes[20] == 429
+    assert codes[:n] == [200] * n and codes[n] == 429
     assert client.post("/api/jobs", json={"tool": "voice_profile", "params": {"upload": "nope"}}).status_code == 429
     server.clone_limiter.events.clear()
 

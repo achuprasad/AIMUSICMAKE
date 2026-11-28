@@ -89,7 +89,7 @@ def main(exe):
         # Malayalam Voice Studio: present and honest about its state. On a fresh PC the separate voice environment
         # (scripts/setup-voice.ps1) is not installed yet, so the page must say so rather than fail.
         vs = call("GET", "/api/voice/status")
-        check("Malayalam Voice page and status", b'id="page-voice"' in html and vs["available"] and len(vs["tones"]) == 17
+        check("Malayalam Voice page and status", b'id="page-voice"' in html and vs["available"] and len(vs["tones"]) == 19
               and vs["installed"] is False, f"installed={vs['installed']} tones={len(vs['tones'])}")
         check("voice worker is bundled", (Path(exe).parent / "_internal" / "voice_worker.py").is_file())
         builtins = [p for p in call("GET", "/api/voice/profiles")["items"] if p["builtin"]]

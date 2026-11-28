@@ -154,6 +154,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .badge{font-size:11px;border-radius:6px;padding:1px 6px;border:1px solid var(--border);margin-left:4px}
 .badge.exact{color:var(--ok-text)}.badge.shaped{color:var(--muted)}
 .voice-item{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--border);padding:9px 0}
+.vs-listen{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.vs-listen .switch span{font-size:12.5px}
+.vs-cast .row2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;align-items:center}
+.btn.listen{min-width:38px;padding-left:10px;padding-right:10px}.btn.listen.busy{opacity:.7;cursor:progress}
+.badge.exact.play{cursor:pointer}#vtBox{margin-top:14px}
+.er-list{display:grid;gap:6px}
+.er-row{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2)}
+.er-row.done{border-color:var(--accent-line)}.er-row .tn{font-weight:600;font-size:13px}.er-row .tn small{display:block;font-weight:400;color:var(--muted)}
+.er-row .ln{font-size:14px;line-height:1.5;overflow-wrap:anywhere}.er-row .tip{font-size:12px;color:var(--muted)}
+.er-row .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.er-row .st{font-size:12px;color:var(--muted);min-width:70px}
+.er-row.rec{border-color:var(--danger,#e5484d)}
+@media (max-width:700px){.er-row{grid-template-columns:1fr}.er-row .acts{justify-content:flex-start}}
 .voice-item:last-child{border-bottom:0}.voice-item .chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .rec{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .rec .dot{width:10px;height:10px;border-radius:50%;background:#ef4444;display:none}.rec.on .dot{display:inline-block;animation:blink 1s infinite}
@@ -413,7 +424,10 @@ body.web [data-open]{display:none}  /* web version: results are downloaded, ther
         <div class="card"><h3>Voice &amp; tone</h3>
           <div class="field"><label class="l" for="vsVoice">Narrator voice</label><select id="vsVoice"></select></div>
           <div class="field"><label class="l" for="vsTone">Tone <em>for lines without a tag</em></label><select id="vsTone"></select>
-            <div class="hint" id="vsToneHint"></div></div>
+            <div class="hint" id="vsToneHint"></div>
+            <div class="vs-listen"><button class="btn sm" id="vsListen" type="button" title="Hear a short line in this voice and tone with the settings below">▶ Listen</button>
+              <label class="switch" style="margin:0"><input type="checkbox" id="vsLive" checked><span>Live: play when I change voice, tone or a setting</span></label></div>
+            <label class="switch" style="margin-top:8px"><input type="checkbox" id="vsSounds" checked><span>Natural sounds: a sigh before sad lines, a gasp before surprised or scared ones</span></label></div>
           <div class="field"><label class="l" for="vsInt">Tone intensity <em id="vsIntVal">60</em></label><input type="range" id="vsInt" min="0" max="100" step="5" value="60"></div>
           <div class="row2">
             <div class="field"><label class="l" for="vsSpeed">Speed <em id="vsSpeedVal">1.00×</em></label><input type="range" id="vsSpeed" min="50" max="200" step="5" value="100"></div>
@@ -435,7 +449,14 @@ body.web [data-open]{display:none}  /* web version: results are downloaded, ther
       <div class="card progress" id="vsProg"></div><div class="results" id="vsRes"></div>
       <div class="card" style="margin-top:18px"><h3>My voices</h3>
         <div class="grid">
-          <div><div id="vsVoices"><div class="hint">Loading…</div></div></div>
+          <div><div id="vsVoices"><div class="hint">Loading…</div></div>
+            <div class="fx" id="vtBox">
+              <b>Test a voice with your own text</b>
+              <div class="row2" style="margin-top:8px"><div class="field"><label class="l" for="vtVoice">Voice</label><select id="vtVoice"></select></div>
+                <div class="field"><label class="l" for="vtTone">Tone</label><select id="vtTone"></select></div></div>
+              <div class="field"><label class="l" for="vtText">Text (Malayalam)</label><textarea id="vtText" lang="ml" maxlength="400" style="min-height:60px" placeholder="ഇവിടെ ടൈപ്പ് ചെയ്ത് കേട്ടുനോക്കൂ…"></textarea></div>
+              <button class="btn primary" id="vtGo" type="button">▶ Listen</button>
+            </div></div>
           <div class="fx" style="margin-top:0">
             <b>Add a voice or a tone sample</b>
             <div class="hint" style="margin:4px 0 10px">Record or upload 3-10 seconds of one person speaking Malayalam clearly, then type exactly what was said. For each tone (angry, sad, …) you can add a sample spoken in that tone: lines in that tone then sound genuinely like it.</div>
@@ -446,11 +467,19 @@ body.web [data-open]{display:none}  /* web version: results are downloaded, ther
               <div class="rec" id="vcRec"><button class="btn sm" id="vcRecBtn" type="button">● Record</button><span class="dot"></span><span class="hint" id="vcRecTime" style="margin:0"></span>
                 <label class="btn sm" for="vcFile" style="cursor:pointer">Upload file</label><input type="file" id="vcFile" accept="audio/*" hidden></div>
               <audio id="vcPreview" controls style="width:100%;margin-top:8px;display:none"></audio></div>
-            <div class="field"><label class="l" for="vcText">Exact words spoken (Malayalam)</label><textarea id="vcText" lang="ml" maxlength="400" style="min-height:70px"></textarea></div>
+            <div class="field"><label class="l" for="vcText">Exact words spoken in this recording (Malayalam)</label>
+              <div class="hint" style="margin:0 0 6px">Only the one or two sentences you hear in the recording: no story, no [tags], no names.</div><textarea id="vcText" lang="ml" maxlength="400" style="min-height:70px"></textarea></div>
             <div class="field"><label class="switch"><input type="checkbox" id="vcConsent"><span id="vcConsentText">I have the speaker's permission.</span></label></div>
             <button class="btn primary" id="vcGo" disabled>Learn this voice</button>
             <div class="card progress" id="vcProg" style="margin-top:10px"></div>
           </div>
+        </div>
+        <div class="fx" id="erBox" style="margin-top:16px">
+          <b>Record emotions: make every tone sound genuinely human</b>
+          <div class="hint" style="margin:4px 0 10px">The voice model copies <em>how</em> a sample is spoken. Read each line below aloud in that emotion (about 5 seconds, tip on the right): from then on, every line in that tone is spoken from your real performance (<span class="badge exact">real tone</span>), not shaped. Your accent and speaking style carry over too. Record in a quiet room, mic close.</div>
+          <div class="row2" style="max-width:560px"><div class="field"><label class="l" for="erVoice">Voice</label><select id="erVoice"></select></div>
+            <div class="field"><label class="l">Done</label><div id="erCount" class="hint" style="margin:8px 0 0">—</div></div></div>
+          <div id="erList" class="er-list"></div>
         </div>
       </div>
     </section>
@@ -1402,19 +1431,29 @@ async function loadVoice() {
   $("#vcTone").innerHTML = opts(main) + `<optgroup label="Story tones">${opts(extra)}</optgroup>`;
   $("#vsTagTones").innerHTML = tones.map(t => `<option>[${t.key === "whisper" ? "whispers" : t.key}]</option>`).join("");
   voiceOptions($("#vsVoice"), $("#vsVoice").value || "builtin-female-adult");
+  voiceOptions($("#vtVoice"), $("#vtVoice").value || "builtin-female-adult");
+  const keepVt = $("#vtTone").value || "neutral";
+  $("#vtTone").innerHTML = opts(main) + `<optgroup label="Story tones">${opts(extra)}</optgroup>`; $("#vtTone").value = keepVt;
   $("#vcFor").innerHTML = `<option value="">New voice</option>` + VS.profiles.filter(p => !p.builtin).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
   $("#vcConsentText").textContent = st.consent_text;
   $("#vsLic").innerHTML = `${esc(st.disclosure)} Personal, non-commercial use.<br>${st.licences.map(esc).join("<br>")}`;
-  renderVoices(); detectCast(); vsReady(); vcReady(); toneHint();
+  renderVoices(); renderEmotions(); detectCast(); vsReady(); vcReady(); toneHint();
 }
 function renderVoices() {
   const host = $("#vsVoices"), mine = VS.profiles.filter(p => !p.builtin);
   if (!mine.length) { host.innerHTML = `<div class="hint">No voices of your own yet. Built-in voices are always available. Add yours on the right.</div>`; return; }
-  host.innerHTML = mine.map(p => `<div class="voice-item" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b>
-      <div class="chips">${Object.keys(p.tones || {}).map(t => `<span class="badge exact" title="Has its own ${esc(t)} sample">${esc(toneLabel(t))}<button class="iconbtn" data-rmtone="${esc(t)}" aria-label="Remove the ${esc(t)} sample" title="Remove">×</button></span>`).join("") || '<span class="hint" style="margin:0">no samples</span>'}</div></div>
-      <div style="display:flex;gap:6px"><button class="btn sm" data-rename>Rename</button><button class="btn sm danger" data-del>Delete</button></div></div>`).join("");
+  host.innerHTML = mine.map(p => { const tones = Object.keys(p.tones || {}); return `<div class="voice-item" data-id="${esc(p.id)}"><div><b>${esc(p.name)}</b>
+      <div class="chips">${tones.map(t => `<span class="badge exact play" data-listen-tone="${esc(t)}" role="button" tabindex="0" title="Listen to this voice in the ${esc(t)} tone">▶ ${esc(toneLabel(t))}${tones.length > 1 ? `<button class="iconbtn" data-rmtone="${esc(t)}" aria-label="Remove the ${esc(t)} sample" title="Remove this sample">×</button>` : ""}</span>`).join("")
+        || '<span class="hint" style="margin:0;color:var(--warn)">No samples: this voice can\'t speak yet. Add a recording on the right (choose this voice), or delete it.</span>'}</div></div>
+      <div style="display:flex;gap:6px">${tones.length ? '<button class="btn sm listen" data-listen title="Listen to this voice">▶ Listen</button>' : ""}<button class="btn sm" data-rename>Rename</button><button class="btn sm danger" data-del>Delete</button></div></div>`; }).join("");
   $$(".voice-item", host).forEach(row => {
     const id = row.dataset.id;
+    const lb = $("[data-listen]", row);
+    if (lb) lb.onclick = () => previewSpeak({script: PREVIEW_TEXT, voice: id, tone: "neutral"}, lb);
+    $$("[data-listen-tone]", row).forEach(chip => {
+      const go = e => { if (e.target.closest("[data-rmtone]")) return; previewSpeak({script: PREVIEW_TEXT, voice: id, tone: chip.dataset.listenTone, intensity: 60}, chip); };
+      chip.onclick = go; chip.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } };
+    });
     $("[data-rename]", row).onclick = async () => {
       const name = prompt("New name for this voice:", voiceName(id)); if (!name) return;
       try { await vfetch("PATCH", "/api/voice/profiles/" + id, {name}); await loadVoice(); } catch (e) { toast(e.message); }
@@ -1423,7 +1462,9 @@ function renderVoices() {
       if (!confirm(`Delete the voice "${voiceName(id)}" and all its samples? This can't be undone.`)) return;
       try { await vfetch("DELETE", "/api/voice/profiles/" + id); toast("Voice deleted"); await loadVoice(); } catch (e) { toast(e.message); }
     };
-    $$("[data-rmtone]", row).forEach(b => b.onclick = async () => {
+    $$("[data-rmtone]", row).forEach(b => b.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm(`Remove the ${toneLabel(b.dataset.rmtone)} sample from "${voiceName(id)}"?`)) return;
       try { await vfetch("DELETE", `/api/voice/profiles/${id}/tones/${b.dataset.rmtone}`); await loadVoice(); } catch (e) { toast(e.message); }
     });
   });
@@ -1441,15 +1482,196 @@ function detectCast() {
   const host = $("#vsCast"), prev = {};
   $$("select", host).forEach(s => prev[s.dataset.name] = s.value);
   if (!names.length) { host.innerHTML = `<div class="hint">No characters yet. Lines like <b>രാമേട്ടൻ: "…"</b> appear here.</div>`; return; }
-  const defaults = ["builtin-male-adult", "builtin-female-young", "builtin-male-elder", "builtin-child", "builtin-female-elder", "builtin-male-young"];
-  host.innerHTML = names.map((n, i) => `<div class="row2"><span>${n === "voice" ? "Other quoted lines" : esc(n)}</span><select data-name="${esc(n)}" aria-label="Voice for ${n === "voice" ? "other quoted lines" : esc(n)}"></select></div>`).join("");
-  $$("select", host).forEach((s, i) => voiceOptions(s, prev[s.dataset.name] || defaults[i % defaults.length]));
+  const used = {};
+  host.innerHTML = names.map(n => `<div class="row2"><span>${n === "voice" ? "Other quoted lines" : esc(n)}</span><select data-name="${esc(n)}" aria-label="Voice for ${n === "voice" ? "other quoted lines" : esc(n)}"></select>
+    <button class="btn sm listen" type="button" data-cast-listen="${esc(n)}" title="Listen to this character's first line" aria-label="Listen to ${n === "voice" ? "other quoted lines" : esc(n)}">▶</button></div>`).join("");
+  $$("select", host).forEach(s => {
+    const n = s.dataset.name, kind = n === "voice" ? "any" : guessKind(n), pool = CAST_POOLS[kind];
+    const pick = pool.find(v => !used[v]) || pool[0];                      // a different voice per character where possible
+    used[pick] = true;
+    voiceOptions(s, prev[n] || pick);
+    s.onchange = () => liveCast(n, s);
+  });
+  $$("[data-cast-listen]", host).forEach(b => b.onclick = () => castPreview(b.dataset.castListen, b));
 }
+/* who a character probably is, from Malayalam (and common English) words in the name: picks a fitting default voice */
+const CAST_WORDS = {
+  femaleElder: ["മുത്തശ്ശി", "അമ്മൂമ്മ", "അമ്മാമ്മ", "വല്യമ്മ", "അമ്മച്ചി", "grandma", "granny"],
+  maleElder: ["മുത്തച്ഛൻ", "അപ്പൂപ്പൻ", "അപ്പാപ്പൻ", "വല്യച്ഛൻ", "വല്യപ്പൻ", "grandpa", "old man"],
+  child: ["കുട്ടി", "മോൻ", "മോള്", "മോൾ", "കുഞ്ഞ്", "കുഞ്ഞു", "ബാലൻ", "ബാലിക", "ഉണ്ണി", "child", "boy", "girl", "kid"],
+  female: ["സ്ത്രീ", "മിസിസ്", "മിസ്സിസ്", "മിസ്", "സിസ്റ്റർ", "അമ്മ", "ചേച്ചി", "ഭാര്യ", "പെണ്", "പെൺ", "ലേഡി", "രാജ്ഞി",
+           "റാണി", "മാഡം", "ടീച്ചർ", "നഴ്സ്", "മകൾ", "അനിയത്തി", "ആന്റി", "േച്ചി", "mrs", "miss", "ms.", "sister", "mother", "woman", "lady", "queen", "aunt"],
+  male: ["പുരുഷൻ", "മിസ്റ്റർ", "മിസ്റ്റര്", "അച്ഛൻ", "അപ്പൻ", "ചേട്ടൻ", "ഏട്ടൻ", "ഭർത്താവ്", "രാജാവ്", "സാർ", "പോലീസ്", "മകൻ",
+         "അനിയൻ", "അങ്കിൾ", "മാമൻ", "േട്ടൻ", "mr", "father", "man", "king", "uncle", "sir"],
+};
+const CAST_POOLS = {
+  female: ["builtin-female-adult", "builtin-female-young", "builtin-female-elder"],
+  male: ["builtin-male-adult", "builtin-male-young", "builtin-male-elder"],
+  femaleElder: ["builtin-female-elder", "builtin-female-adult"], maleElder: ["builtin-male-elder", "builtin-male-adult"],
+  child: ["builtin-child"],
+  any: ["builtin-male-adult", "builtin-female-young", "builtin-male-elder", "builtin-female-elder", "builtin-male-young", "builtin-child", "builtin-female-adult"],
+};
+function guessKind(name) {
+  const n = name.toLowerCase();
+  for (const k of ["femaleElder", "maleElder", "child", "female", "male"]) if (CAST_WORDS[k].some(w => n.includes(w))) return k;
+  return "any";
+}
+/* ---------- listen (short previews: same engine and settings, cached, so the second listen is instant) ---------- */
+const PREVIEW_TEXT = "നമസ്കാരം! ഇതാണ് എന്റെ ശബ്ദം. ഈ ഭാവത്തിൽ കഥ ഇങ്ങനെയായിരിക്കും കേൾക്കുക.";
+const PV = {audio: new Audio(), btn: null, label: "", seq: 0};
+players.add(PV.audio);
+function pvReset() { if (PV.btn) { PV.btn.innerHTML = PV.label; PV.btn.classList.remove("busy", "on"); PV.btn.removeAttribute("aria-busy"); } PV.btn = null; }
+PV.audio.onpause = PV.audio.onended = () => { if (PV.btn && PV.btn.classList.contains("on")) pvReset(); };
+async function previewSpeak(params, btn, toggle = true) {
+  if (toggle && PV.btn === btn && btn.classList.contains("on")) { PV.audio.pause(); return; }   // a second click stops it
+  if (!VS.status || !VS.status.installed) { toast("The voice engine isn't installed yet"); return; }
+  stopAll(); pvReset();
+  if (PV.job) vfetch("POST", `/api/jobs/${PV.job}/cancel`).catch(() => {});        // an outdated preview: drop it
+  const seq = ++PV.seq;
+  PV.btn = btn; PV.label = btn.innerHTML; btn.classList.add("busy"); btn.setAttribute("aria-busy", "true"); btn.textContent = "…";
+  try {
+    const {id} = await api("/api/jobs", {tool: "voice", params: {...params, preview: true}});
+    PV.job = id;
+    let j;
+    for (;;) {
+      j = await api(`/api/jobs/${id}`);
+      if (j.status === "done" || j.status === "error") break;
+      if (seq !== PV.seq) return;                                  // another listen was started meanwhile
+      btn.title = j.status === "queued" ? "Waiting for the current job…" : (j.stage || "");
+      await new Promise(r => setTimeout(r, 350));
+    }
+    if (seq !== PV.seq) return;
+    PV.job = null;
+    if (j.status === "error") throw new Error(j.error);
+    (j.result.voice.warnings || []).forEach(w => toast(w));
+    PV.audio.src = j.result.files[0].url + "?v=" + id;
+    btn.classList.remove("busy"); btn.classList.add("on"); btn.textContent = "■";
+    await PV.audio.play();
+  } catch (e) { if (seq === PV.seq) { toast(e.message); pvReset(); } }
+}
+function vsSettings() {
+  return {voice: $("#vsVoice").value, tone: $("#vsTone").value, intensity: +$("#vsInt").value, speed: +$("#vsSpeed").value / 100,
+          pitch: +$("#vsPitch").value, volume: +$("#vsVol").value, sounds: $("#vsSounds").checked};
+}
+$("#vsSounds").addEventListener("change", liveListen);
+/* ---------- Emotion recorder: one acted line per tone, learned as that tone's sample ---------- */
+async function pollJob(id, onStage) {
+  for (;;) {
+    const j = await api(`/api/jobs/${id}`);
+    if (j.status === "done") return j.result;
+    if (j.status === "error") throw new Error(j.error);
+    onStage && onStage(j.status === "queued" ? "Waiting…" : (j.stage || "Working…"));
+    await new Promise(r => setTimeout(r, 400));
+  }
+}
+const ER = {rec: null};
+function renderEmotions() {
+  const sel = $("#erVoice"), mine = VS.profiles.filter(p => !p.builtin), list = $("#erList");
+  const keep = sel.value;
+  sel.innerHTML = mine.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  if (keep && mine.some(p => p.id === keep)) sel.value = keep;
+  if (!mine.length) { list.innerHTML = `<div class="hint">Add your voice first (above: record 3-10 s and <b>Learn this voice</b>). Then record each emotion here.</div>`; $("#erCount").textContent = "—"; return; }
+  const p = mine.find(x => x.id === sel.value) || mine[0], have = p.tones || {}, hasNeutral = !!have.neutral;
+  const tones = (VS.status?.tones || []).filter(t => t.line);
+  $("#erCount").textContent = `${tones.filter(t => have[t.key]).length} of ${tones.length} emotions recorded`;
+  list.innerHTML = tones.map(t => { const done = !!have[t.key], locked = t.key !== "neutral" && !hasNeutral;
+    return `<div class="er-row${done ? " done" : ""}" data-tone="${t.key}">
+      <div class="tn">${esc(t.en)}<small>${esc(t.ml)}</small></div>
+      <div><div class="ln" lang="ml">${esc(t.line)}</div><div class="tip">${esc(t.tip)}</div></div>
+      <div class="acts"><span class="st">${done ? "✓ real tone" : locked ? "record Neutral first" : ""}</span>
+        ${done ? `<button class="btn sm listen" type="button" data-er-listen title="Listen to a new sentence in this tone">▶</button>` : ""}
+        <button class="btn sm" type="button" data-er-rec ${locked ? "disabled" : ""}>${done ? "● Re-record" : "● Record"}</button></div></div>`; }).join("");
+  $$(".er-row", list).forEach(row => {
+    const tone = row.dataset.tone, lb = $("[data-er-listen]", row);
+    if (lb) lb.onclick = () => previewSpeak({script: PREVIEW_TEXT, voice: p.id, tone, intensity: 60}, lb);
+    $("[data-er-rec]", row).onclick = e => recordEmotion(p.id, tone, row, e.currentTarget);
+  });
+}
+async function recordEmotion(pid, tone, row, btn) {
+  if (ER.rec) { ER.rec.stop(); return; }                      // second click: stop and learn
+  const t = (VS.status.tones || []).find(x => x.key === tone), st = $(".st", row);
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: true}}); }
+  catch { toast("Microphone not available or permission denied"); return; }
+  stopAll();
+  const rec = new MediaRecorder(stream), chunks = []; ER.rec = rec;
+  const t0 = Date.now(); row.classList.add("rec"); btn.textContent = "■ Stop";
+  $$("[data-er-rec]").forEach(b => { if (b !== btn) b.disabled = true; });
+  const tick = setInterval(() => { const s = (Date.now() - t0) / 1000; st.textContent = `● ${s.toFixed(1)} s`; if (s >= 12) rec.stop(); }, 100);
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = async () => {
+    clearInterval(tick); stream.getTracks().forEach(x => x.stop()); row.classList.remove("rec"); ER.rec = null;
+    btn.disabled = true; btn.textContent = "Learning…";
+    try {
+      const up = await upload(new File([new Blob(chunks, {type: rec.mimeType})], `${tone}.webm`, {type: rec.mimeType}), () => {});
+      const {id} = await api("/api/jobs", {tool: "voice_profile", params: {upload: up.id, profile: pid, tone, transcript: t.line}});
+      const res = await pollJob(id, s => st.textContent = s);
+      (res.quality?.warnings || []).forEach(w => toast(w));
+      toast(`${t.en} learned: lines in this tone now use your performance`);
+      await loadVoice();
+      const again = $$(".er-row").find(r => r.dataset.tone === tone);
+      const lb = again && $("[data-er-listen]", again);
+      if (lb) lb.click();                                       // hear it straight away, on a new sentence
+    } catch (e) { toast(e.message); st.textContent = "Try again"; btn.textContent = "● Record"; btn.disabled = false; $$("[data-er-rec]").forEach(b => b.disabled = false); }
+  };
+  rec.start();
+}
+$("#erVoice").onchange = renderEmotions;
+/* the first narrator line of the script (or a sample sentence), cut to its first sentence so a live check comes
+   back in seconds (the voice model takes about 2-3x the length of the speech) */
+function shortLine(text) {
+  const t = text.replace(/\[[^\[\]]{1,40}\]/g, " ").replace(/\s+/g, " ").trim();
+  const m = t.match(/^.{12,}?[.?!…](?=\s|$)/);
+  if (m && m[0].length <= 140) return m[0];
+  if (t.length <= 140) return t;
+  const cut = t.slice(0, 140), sp = cut.lastIndexOf(" ");
+  return (sp > 60 ? cut.slice(0, sp) : cut) + "…";
+}
+function narratorLine() {
+  for (const raw of $("#vsScript").value.split("\n")) {
+    const line = raw.replace(/\[[^\[\]]{1,40}\]/g, " ").trim();
+    if (!line || /^[^"“:]{1,40}:\s*["“]/.test(line) || /^["“]/.test(line)) continue;
+    if (/[ഀ-ൿ]/.test(line)) return shortLine(line);
+  }
+  return PREVIEW_TEXT;
+}
+$("#vsListen").onclick = () => previewSpeak({script: narratorLine(), ...vsSettings()}, $("#vsListen"));
+function liveListen() {
+  if (!$("#vsLive").checked || VS.running || !VS.status?.installed) return;
+  clearTimeout(VS._live); VS._live = setTimeout(() => previewSpeak({script: narratorLine(), ...vsSettings()}, $("#vsListen"), false), 400);
+}
+/* a character's first line, with its tag, spoken in the voice chosen for them */
+function castLine(name) {
+  for (const raw of $("#vsScript").value.split("\n")) {
+    const tags = (raw.match(/\[[^\[\]]{1,40}\]/g) || []).join(" "), line = raw.replace(/\[[^\[\]]{1,40}\]/g, " ").trim();
+    const m = line.match(/^([^"“:]{1,40}?)\s*:\s*-?\s*(.+)$/);
+    if (name === "voice" ? /^["“].*["”]$/.test(line) : m && m[1].trim() === name) {
+      const body = shortLine((m && name !== "voice" ? m[2] : line).replace(/^["“]|["”]$/g, ""));
+      return `${tags} ${name === "voice" ? "" : name + ": "}"${body}"`.trim();
+    }
+  }
+  return `${name === "voice" ? "" : name + ": "}"${PREVIEW_TEXT}"`;
+}
+function castPreview(name, btn, toggle = true) {
+  const sel = $$("#vsCast select").find(s => s.dataset.name === name);
+  previewSpeak({script: castLine(name), ...vsSettings(), cast: {[name]: sel.value}}, btn, toggle);
+}
+function liveCast(name, sel) {
+  if (!$("#vsLive").checked || VS.running) return;
+  castPreview(name, $(`[data-cast-listen]`, sel.parentElement), false);
+}
+$("#vtGo").onclick = () => {
+  const text = $("#vtText").value.trim();
+  if (!text) { toast("Type some Malayalam to listen to"); $("#vtText").focus(); return; }
+  previewSpeak({script: text, voice: $("#vtVoice").value, tone: $("#vtTone").value, intensity: +$("#vsInt").value}, $("#vtGo"));
+};
 function toneHint() {
   const v = $("#vsVoice").value, t = $("#vsTone").value, p = VS.profiles.find(x => x.id === v);
   const exact = p && (p.tones || {})[t];
-  $("#vsToneHint").textContent = t === "neutral" ? "" : exact ? "This voice has its own sample in this tone: it is spoken genuinely in that tone."
-    : (p && p.builtin && t === "whisper") ? "Built-in voices have a real whisper." : "Approximate: shaped from the normal voice (speed, pitch, level). Add a sample in this tone for the real thing.";
+  $("#vsToneHint").textContent = t === "neutral" ? "" : (p && p.builtin && t === "whisper") ? "Built-in voices have a real whisper."
+    : exact ? "This voice has its own sample in this tone: it is spoken genuinely in that tone."
+    : p && p.builtin ? "Approximate: shaped from the normal voice (speed, pitch, level). For a genuinely human tone, use your own voice and record this emotion under Record emotions."
+    : "Approximate: shaped from the normal voice (speed, pitch, level). Record this emotion under Record emotions for the real thing.";
 }
 function vsReady() {
   const n = $("#vsScript").value.length;
@@ -1467,13 +1689,14 @@ $("#vsExample").onclick = () => { $("#vsScript").value = VS_EXAMPLE; vsReady(); 
 $("#vsClear").onclick = () => { $("#vsScript").value = ""; vsReady(); detectCast(); };
 [["vsInt", v => v], ["vsSpeed", v => (v / 100).toFixed(2) + "×"], ["vsPitch", v => (v > 0 ? "+" : "") + v], ["vsVol", v => v + " dB"], ["vsPause", v => v + "%"]]
   .forEach(([id, f]) => { const el = $("#" + id); el.oninput = () => $(`#${id}Val`).textContent = f(el.value); });
-$("#vsVoice").onchange = toneHint; $("#vsTone").onchange = toneHint;
+$("#vsVoice").onchange = $("#vsTone").onchange = () => { toneHint(); liveListen(); };
+["vsInt", "vsSpeed", "vsPitch", "vsVol"].forEach(id => $("#" + id).addEventListener("change", liveListen));   // on release
 const vsQual = picker($("#vsQual"));
 function vsParams() {
   const cast = {}; $$("#vsCast select").forEach(s => cast[s.dataset.name] = s.value);
   return {script: $("#vsScript").value, voice: $("#vsVoice").value, cast, tone: $("#vsTone").value, intensity: +$("#vsInt").value,
           speed: +$("#vsSpeed").value / 100, pitch: +$("#vsPitch").value, volume: +$("#vsVol").value, pause: +$("#vsPause").value / 100,
-          quality: vsQual(), format: $("#vsFmt").value};
+          quality: vsQual(), format: $("#vsFmt").value, sounds: $("#vsSounds").checked};
 }
 async function vsRun(params, btn) {
   stopAll(); $("#vsStop").style.display = ""; VS.running = true;
@@ -1550,7 +1773,12 @@ $("#vcGo").onclick = async () => {
     toast(`Voice learned: ${res.profile.name}`);
     if ((q.warnings || []).length) prog.insertAdjacentHTML("beforeend", `<div class="notice show warn">${q.warnings.map(esc).join("<br>")}</div>`);
     VS.sample = null; $("#vcPreview").style.display = "none"; $("#vcText").value = ""; $("#vcRecTime").textContent = "";
-    await loadVoice(); $("#vsVoice").value = res.profile.id; toneHint();
+    await loadVoice(); $("#vsVoice").value = res.profile.id; $("#vtVoice").value = res.profile.id; toneHint();
+    // check it straight away: the new voice (or new tone) says a sample sentence. It is saved for future use.
+    prog.insertAdjacentHTML("beforeend", `<div class="notice show" style="margin-top:8px">Saved as "${esc(res.profile.name)}". It is now in every voice list and stays after restarts. Listen below to check it, or type your own text in "Test a voice".</div>`);
+    const row = $$(".voice-item").find(r => r.dataset.id === res.profile.id);
+    const chip = row && ($$("[data-listen-tone]", row).find(c => c.dataset.listenTone === params.tone) || $("[data-listen]", row));
+    if (chip) { chip.scrollIntoView({block: "nearest"}); chip.click(); }
   } catch (e) { btn.disabled = false; }
 };
 $$('.nav button[data-page="voice"]').forEach(b => b.addEventListener("click", loadVoice));

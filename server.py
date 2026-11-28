@@ -438,7 +438,7 @@ def open_folder(body: dict):
 
 
 # ------------------------------------------------------------------ Malayalam Voice Studio
-clone_limiter = feedback.RateLimiter(limit=20, window=600)      # voice samples per 10 min
+clone_limiter = feedback.RateLimiter(limit=40, window=600)      # voice samples per 10 min (19 emotions + retakes)
 VOICE_WEB_MSG = ("The Malayalam Voice Studio is available in the desktop app only: the web version has no user "
                  "accounts, so voices and voice cloning can't be kept private there.")
 

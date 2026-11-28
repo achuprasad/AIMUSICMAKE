@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Added (Malayalam Voice Studio)
+- **Emotion recorder** (*My voices → Record emotions*): every tone has an everyday Malayalam line written for that
+  emotion and an acting tip. Record it (about 5 s), it is learned at once and played back on a new sentence; that
+  tone is then spoken from your own performance, so it sounds genuinely human, in your accent and style.
+- **Natural sounds**: a sigh at the start of a sad passage, a gasp for surprised or scared ones, performed by the
+  voice model (switch under *Tone*).
+- Up to 40 voice samples per 10 minutes (was 20), so all emotions plus retakes fit in one session.
+- **Listen before you speak a whole story**: ▶ Listen plays the first narrator sentence in the chosen voice, tone and
+  settings; **Live** replays it whenever the voice, tone or a slider changes; ▶ next to each character plays their
+  first line with its tag. Previews are fast, cached (instant the second time) and kept apart from results.
+- **Hear and test your voices**: ▶ Listen on every learned voice, ▶ on each tone sample, and *Test a voice with your
+  own text*. A newly learned voice plays itself straight away and says it is saved for future use.
+- **Characters get a fitting voice**: names like സ്ത്രീ, മിസിസ്, സിസ്റ്റർ, ചേച്ചി get a female voice, അച്ഛൻ, …േട്ടൻ
+  a male one, മുത്തശ്ശി/മുത്തച്ഛൻ an elderly one, കുട്ടി the child voice (it was by position only, so a woman
+  could get a deep male voice).
+- Story tones **Serious** (ഗൗരവം) and **Nervous** (പരിഭ്രമം), and common story tags: `[seriously]`, `[nervously]`,
+  `[softly]`, `[gently]`, `[worried]`, `[shouting]`, `[sobbing]`, … (these were ignored with a warning).
+- **More fluent Malayalam**: all numbers read as Malayalam words (1953, 6,00,000, 3.5, 25%, 10:45, 1953-ൽ, 5-ാം),
+  tidier punctuation, and lines over 200 characters spoken in sentence-sized parts (the model rushes long input).
+
+### Fixed
+- A cloned voice could be left with **no samples** (removing its only sample was allowed): it then showed "no
+  samples" and could not speak. The last sample can no longer be removed, removing a sample asks first, and a voice
+  without samples says what to do.
+- A story line pasted as the transcript (with `[tags]` or `Name:`) is refused with a clear message: the transcript
+  is only the words spoken in the recording.
+
 ## 1.3.0 — 2026-11-28
 
 ### Added

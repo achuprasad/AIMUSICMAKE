@@ -38,9 +38,56 @@ TONES: dict[str, dict[str, Any]] = {
     "deadpan":   {"en": "Deadpan",   "ml": "നിർവികാരം",       "speed": 0.92, "pitch": -1.0, "gain": -1.0},
     "confused":  {"en": "Confused",  "ml": "ആശയക്കുഴപ്പം",    "speed": 0.90, "pitch": 0.5,  "gain": -1.0},
     "proud":     {"en": "Proud",     "ml": "അഭിമാനം",         "speed": 0.98, "pitch": -0.3, "gain": 2.0},
+    "serious":   {"en": "Serious",   "ml": "ഗൗരവം",           "speed": 0.93, "pitch": -1.0, "gain": 0.5, "dark": 0.25},
+    "nervous":   {"en": "Nervous",   "ml": "പരിഭ്രമം",         "speed": 1.06, "pitch": 1.0,  "gain": -1.5,
+                  "tremolo": (6.5, 0.08)},
 }
 MAIN_TONES = ["neutral", "happy", "angry", "sad", "crying", "excited", "fearful", "calm", "romantic", "whisper",
               "sarcastic", "confident", "surprised"]          # the 13 presets; the rest come from story tags
+
+# What to say when recording a sample in each tone (the Emotion recorder): an everyday, spoken-style Malayalam line
+# that carries the emotion by itself, and a short acting tip. A human performance of these is what makes a tone
+# genuinely expressive: OmniVoice copies the delivery of the sample. Each line is 3-6 s when spoken.
+ACTING = {
+    "neutral":   ("ഇന്ന് രാവിലെ ഞാൻ ബസ്സിൽ ഓഫീസിലേക്ക് പോയി. വഴിയിൽ നല്ല തിരക്കുണ്ടായിരുന്നു.",
+                  "Your normal speaking voice, like telling a friend about your day."),
+    "happy":     ("ഹായ്! എനിക്ക് ജോലി കിട്ടി! ഇന്ന് എന്തൊരു നല്ല ദിവസമാണ്!",
+                  "Smile while you speak: it changes the sound. Light and bright."),
+    "excited":   ("എടാ, നീ അറിഞ്ഞോ? നമ്മൾ ജയിച്ചു! വാ, വേഗം വാ!",
+                  "Faster, louder, almost jumping. As if you just heard great news."),
+    "angry":     ("എത്ര തവണ പറഞ്ഞു? ഇനി ഇത് ആവർത്തിച്ചാൽ ഞാൻ വെറുതെ വിടില്ല!",
+                  "Hard consonants, pressed voice. Strong, but don't shout into the mic."),
+    "sad":       ("അവൻ ഇനി തിരിച്ചു വരില്ല... എനിക്ക് അത് ഇപ്പോഴും വിശ്വസിക്കാൻ പറ്റുന്നില്ല.",
+                  "Slow and low, little energy. Let the sentence fall at the end."),
+    "crying":    ("എന്തിനാ എന്നോട് ഇങ്ങനെ ചെയ്തത്... ഞാൻ എന്ത് തെറ്റാ ചെയ്തേ...",
+                  "Shaky breath, voice breaking. A sniff or a sob between words is good."),
+    "fearful":   ("ആരാ അവിടെ? ആരെങ്കിലും ഉണ്ടോ? എനിക്ക് പേടിയാവുന്നു...",
+                  "Quiet, tight and quick. Breathe in sharply before you start."),
+    "calm":      ("സാരമില്ല, പതുക്കെ ശ്വാസം എടുക്ക്. എല്ലാം ശരിയാകും.",
+                  "Soft, warm and slow. Like comforting someone."),
+    "romantic":  ("നിന്നെ ആദ്യമായി കണ്ട ആ ദിവസം, ഞാൻ ഇപ്പോഴും ഓർക്കുന്നു.",
+                  "Close to the mic, soft and warm, with a little smile."),
+    "whisper":   ("ശ്ശ്... ഒച്ചയുണ്ടാക്കല്ലേ, അവർ അപ്പുറത്തുണ്ട്.",
+                  "A real whisper: breath only, no voice. Keep the mic close."),
+    "sarcastic": ("ഓഹോ, വലിയ ബുദ്ധിമാൻ തന്നെ! എന്തൊരു ഐഡിയ!",
+                  "Stretch the words, mocking. Pitch goes up and down."),
+    "confident": ("പേടിക്കണ്ട, ഇത് ഞാൻ നോക്കിക്കോളാം. നാളെ രാവിലെ എല്ലാം റെഡിയായിരിക്കും.",
+                  "Steady, clear and sure. No rush, firm endings."),
+    "surprised": ("അയ്യോ! നീയോ? ഇവിടെ? ഞാൻ ഒട്ടും പ്രതീക്ഷിച്ചില്ല!",
+                  "A sudden gasp at the start, voice jumps up."),
+    "dramatic":  ("അന്ന് രാത്രി... ആ പഴയ വീടിന്റെ വാതിൽ... പതുക്കെ തുറന്നു.",
+                  "Storyteller voice: slow, with long pauses that build suspense."),
+    "deadpan":   ("ഓ, ശരി. വീട് കത്തിപ്പോയി. നല്ല കാര്യം. ഇനി ചായ കുടിക്കാം.",
+                  "Completely flat, no emotion at all, even though the words are big."),
+    "confused":  ("ഏഹ്? ഇതെന്താ ഇങ്ങനെ? ഒന്നും മനസ്സിലാവുന്നില്ലല്ലോ.",
+                  "Hesitant, questioning. Rising at the end of each question."),
+    "proud":     ("എന്റെ മോൾ ക്ലാസ്സിൽ ഒന്നാമതായി! എനിക്ക് ഭയങ്കര അഭിമാനം തോന്നുന്നു.",
+                  "Chest out: full, warm, a bit slower, smiling."),
+    "serious":   ("ഇത് തമാശയല്ല. ഞാൻ പറയുന്നത് ശ്രദ്ധിച്ച് കേൾക്കണം.",
+                  "Low, steady and slow. Every word matters."),
+    "nervous":   ("അത്... അത് പിന്നെ... ഞാൻ ഒന്നും ചെയ്തിട്ടില്ല, സത്യമായിട്ടും.",
+                  "Stumble a little, restart words, quick breaths."),
+}
 
 
 def scale(intensity):
@@ -91,4 +138,5 @@ def extra_pause(tone, intensity=60):
 def listing():
     """For the UI: the tone list with labels, main presets first."""
     keys = MAIN_TONES + [k for k in TONES if k not in MAIN_TONES]
-    return [{"key": k, "en": TONES[k]["en"], "ml": TONES[k]["ml"], "main": k in MAIN_TONES} for k in keys]
+    return [{"key": k, "en": TONES[k]["en"], "ml": TONES[k]["ml"], "main": k in MAIN_TONES,
+             "line": ACTING[k][0], "tip": ACTING[k][1]} for k in keys]

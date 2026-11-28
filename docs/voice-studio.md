@@ -8,9 +8,19 @@ Malayalam only (`ml`). Personal, non-commercial use (model licence, below).
 1. **Malayalam Voice** in the sidebar.
 2. Type or paste Malayalam (up to 20,000 characters), or **Load example story**.
 3. Pick the **narrator voice** and a default **tone**. Characters written as `Name: "…"` are listed automatically,
-   each with its own voice.
-4. **Speak.** Each line can be played on its own and **regenerated** (a new take) without redoing the rest.
-5. Download the story (WAV, MP3, FLAC, OGG, M4A). It is saved under `Music\Mixlumo\Malayalam voice - voice <date>`.
+   each with its own voice. The default voice fits the name: സ്ത്രീ, മിസിസ്, സിസ്റ്റർ, അമ്മ, ചേച്ചി, … get a female
+   voice; അച്ഛൻ, മിസ്റ്റർ, …േട്ടൻ, … a male voice; മുത്തശ്ശി / മുത്തച്ഛൻ an elderly voice; കുട്ടി, മോൻ, മോൾ the child
+   voice. Each character gets a different voice where possible. Change any of them in its list.
+4. **Check before you speak the whole story** (a long story takes minutes):
+   - **▶ Listen** under *Tone* plays the first narrator sentence in the chosen voice, tone, intensity, speed, pitch
+     and volume.
+   - **Live** (on by default) plays it again whenever you change the voice, tone or a slider (on release).
+   - The **▶** next to each character plays that character's first line, with its tag (`[nervously]`, …), in the
+     voice chosen for them. Changing a character's voice plays it live.
+   - Previews use *Fast* quality and are cached: hearing the same thing again is instant. They are kept apart from
+     your results (`Music\Mixlumo\.previews`, the last 40 only).
+5. **Speak.** Each line can be played on its own and **regenerated** (a new take) without redoing the rest.
+6. Download the story (WAV, MP3, FLAC, OGG, M4A). It is saved under `Music\Mixlumo\Malayalam voice - voice <date>`.
    Use the Cutter, Joiner, Pitch & Tempo (lo-fi, echo) and Converter on it like any other audio.
 
 ### Script tags
@@ -18,7 +28,8 @@ Malayalam only (`ml`). Personal, non-commercial use (model licence, below).
 | Tag | Effect |
 |---|---|
 | `[happy]` `[angry]`/`[angrily]` `[sad]` `[crying]` `[excited]` `[fearful]` `[calm]` `[romantic]` `[whispers]` `[sarcastic]` `[confident]` `[surprised]` | The line's tone (13 presets) |
-| `[dramatically]` `[deadpan]` `[confused]` `[proudly]` | Extra story tones |
+| `[dramatically]` `[deadpan]` `[confused]` `[proudly]` `[seriously]` `[nervously]` | Extra story tones |
+| `[softly]` `[gently]` `[quietly]` → calm; `[worried]` `[anxiously]` → nervous; `[sternly]` `[gravely]` → serious; `[shouting]` `[yelling]` → angry; `[sobbing]` → crying; `[terrified]` → fearful; `[cheerfully]` → happy; `[lovingly]` → romantic; `[mockingly]` → sarcastic; `[firmly]` → confident; `[amazed]` → surprised | Common story words, mapped to the nearest tone |
 | `[laughs]` `[giggles]` `[bursts into laughter]` | A laugh (OmniVoice `[laughter]`, with a short "ഹ ഹ ഹ") |
 | `[sighs]` `[gasps]` `[hmm]` | Sounds the voice performs (OmniVoice non-verbal tags) |
 | `[pause]` `[short pause]` `[dramatic pause]` | Silence (scaled by the Pauses slider) |
@@ -26,8 +37,20 @@ Malayalam only (`ml`). Personal, non-commercial use (model licence, below).
 | `Name: "…"` | A character line, in that character's voice |
 | `"…"` | Another character (the "Other quoted lines" voice) |
 
-Unknown tags are skipped with a warning and never read aloud. Emojis are removed. The numbers 0–10, 20, 50 and 100
-are read as Malayalam words; write other numbers as words.
+Unknown tags are skipped with a warning and never read aloud. Emojis are removed.
+
+### Fluent Malayalam: what the studio does to the text
+
+- **Numbers become Malayalam words**, Indian grouping: `1953` → ആയിരത്തിത്തൊള്ളായിരത്തിയമ്പത്തിമൂന്ന്,
+  `6,00,000` → ആറ് ലക്ഷം, `2,50,00,000` → രണ്ട് കോടി അമ്പത് ലക്ഷം, `3.5` → മൂന്ന് പോയിന്റ് അഞ്ച്,
+  `25%` → ഇരുപത്തിയഞ്ച് ശതമാനം, `10:45` → പത്ത് നാല്പത്തിയഞ്ച്, `10:00` → പത്ത് മണി. Suffixes join the word:
+  `1953-ൽ` → …മൂന്നിൽ, `2000-ലെ` → രണ്ടായിരത്തിലെ, `5-ാം` → അഞ്ചാം, `10:45 ന്` → …നാല്പത്തിയഞ്ചിന്.
+  Ten or more digits (phone numbers) are read digit by digit.
+- **Punctuation is tidied** so sentences land: `....` → `…`, `!!!` → `!`, spacing after commas, and a full stop at
+  the end of a line that has none.
+- **Long lines are spoken in parts.** Over 200 characters, a line is split at sentence ends (then at commas) and the
+  parts are joined with a short natural pause. The model keeps an even pace on short input but rushes or slurs very
+  long input. Each part can be regenerated on its own.
 
 ### Tones: what is real and what is approximate
 
@@ -45,13 +68,45 @@ says which way it was made:
   set to, for example, *Angry*.
 - *Tone intensity* (0–100) scales the shaping. It does not change a real-tone line, which is spoken as recorded.
 
+### Human-sounding emotion: the Emotion recorder
+
+Shaping can only approximate an emotion. What makes a line sound like a person really feeling it is a **human
+performance** in the sample, and OmniVoice copies that delivery (and the speaker's accent and colloquial style) onto
+any new text. *My voices → Record emotions* makes this a five-minute job:
+
+1. Learn your voice first (or a consenting speaker's): the normal sample.
+2. Choose the voice. Every tone has a ready **everyday Malayalam line** written to carry that emotion, and an
+   **acting tip** (for example *Angry*: "എത്ര തവണ പറഞ്ഞു? …", hard consonants, pressed voice).
+3. **● Record**, read it in that emotion, **■ Stop**. It is learned at once (the line is the transcript, so there is
+   nothing to type) and plays a *different* sentence in that tone so you can judge it. **● Re-record** until you
+   like it.
+4. From then on every line in that tone, for that voice, is a **real tone**.
+
+Tips: act it fully, more than feels natural (the model copies the energy you give it); same mic and room for all
+emotions; for slang, say the line the way you really talk.
+
+### Natural sounds
+
+With *Natural sounds* on (default), a passage that turns sad or crying starts with a sigh, a surprised one with an
+"ഓ!" gasp, a scared one with a sharp "ആ!" breath. The voice model performs these itself (OmniVoice non-verbal tags),
+once at the start of a passage, never on a line that already has its own sound tag, and only at intensity 40 or more.
+
 ### Voices
 
 - **Built-in voices** (Female young/adult/elderly, Male young/adult/elderly, Child) are designed once with OmniVoice
   voice design and then frozen, so a character keeps the same voice in every line. They are synthetic, not real people.
 - **Your own voice**: *My voices → Add a voice*. Record in the app (microphone) or upload 3–10 seconds of one person
-  speaking Malayalam clearly. Type the **exact** words spoken, confirm consent, then *Learn this voice*. Clones are
-  approximate: a clean, close recording with an exact transcript works best.
+  speaking Malayalam clearly. Type the **exact** words spoken (only those: no story, no `[tags]`, no `Name:`), confirm
+  consent, then *Learn this voice*. Clones are approximate: a clean, close recording with an exact transcript works
+  best.
+- **Checking a voice**: right after learning, the new voice plays a sample sentence. Every voice in *My voices* has
+  **▶ Listen**, and each tone chip (▶ Neutral, ▶ Angry, …) plays that tone. **Test a voice with your own text** speaks
+  anything you type (up to 400 characters) in any voice and tone.
+- **Saved for future use**: learned voices are stored on this PC (`%USERPROFILE%\.audiostudio\voices`), appear in
+  every voice list, and stay after restarts and updates. A voice's only sample can't be removed (the voice could no
+  longer speak); delete the voice instead.
+- **Slang and speaking style**: a cloned voice copies how the sample is spoken. For colloquial Malayalam, record the
+  sample in the style you want (and add tone samples in that style); lines in that voice follow it.
 
 ## Hardware and speed (measured)
 
@@ -133,7 +188,9 @@ The required attribution is shown on the Voice Studio page. Every result carries
 
 - Emotions other than whisper are approximate unless the voice has a sample in that tone.
 - Clones approximate the reference voice. Similarity depends on recording quality and the exact transcript.
-- Only the numbers listed above are converted to words.
-- One generation at a time. On a 4 GB GPU, speech is about 2× slower than real time.
-- Slang and colloquial style come from the model's training. Fine-tuning (LoRA, supported by OmniVoice) is not part
-  of this release.
+- Numbers: whole numbers up to 99,99,99,999, decimals, percentages and times. Dates like `28/09/1953` are read as
+  separate numbers; write them as you want them spoken.
+- One generation at a time (previews wait for a running story). On a 4 GB GPU, speech takes about 2–3× its length;
+  the first preview after starting also loads the model (about 30 s).
+- Pronunciation and slang come from the model's training. A cloned voice copies the sample's style, but words the
+  model never learned can still sound bookish. Fine-tuning (LoRA, supported by OmniVoice) is not part of this release.

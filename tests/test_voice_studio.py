@@ -131,6 +131,20 @@ class TestProfiles:
             vp.remove_tone(m["id"], "neutral")
         assert "angry" not in vp.remove_tone(m["id"], "angry")["tones"]
 
+    def test_only_sample_cannot_be_removed(self, voices):
+        """A voice without samples can't speak: removing the last one is refused (delete the voice instead)."""
+        m = vp.new_profile("A", True)
+        vp.tone_path(m["id"], "neutral").write_bytes(b"x")
+        vp.record_tone(m["id"], "neutral", ML, {"seconds": 4})
+        with pytest.raises(vp.ProfileError, match="only sample"):
+            vp.remove_tone(m["id"], "neutral")
+        assert vp.get(m["id"])["tones"] and vp.tone_path(m["id"], "neutral").is_file()
+
+    @pytest.mark.parametrize("bad", ['[nervously] സ്ത്രീ: "ഞാൻ വന്നു"', "[softly] ഇന്ന് നല്ല ദിവസം", 'അമ്മ: "വാ മോനേ"'])
+    def test_transcript_is_only_the_spoken_words(self, bad):
+        with pytest.raises(vp.ProfileError, match="only the words"):
+            vp.clean_transcript(bad)
+
 
 # ------------------------------------------------------------------ tones
 class TestTones:
@@ -244,6 +258,54 @@ class TestRender:
         for bad in ([], [99], ["1"], None):
             with pytest.raises(engine.UserError):
                 vs.render({"lines": bad}, rec()[1], client, previous=str(folder))
+
+    def test_preview_is_short_cached_and_kept_apart(self, client, voices):
+        p = {"script": "[angrily] എന്താടാ ഇത്?", "voice": "builtin-male-adult", "tone": "neutral", "preview": True,
+             "quality": "best", "format": "mp3"}
+        r1 = vs.render(p, rec()[1], client)
+        folder = engine.Path(r1["folder"])
+        assert folder.parent == vs.previews_dir() and r1["voice"]["preview"]
+        assert r1["files"][0]["path"].endswith(".wav")                          # previews: fast quality, wav
+        assert json.loads((folder / "plan.json").read_text(encoding="utf-8"))["request"]["quality"] == "fast"
+        mtime = (folder / "Malayalam voice.wav").stat().st_mtime_ns
+        seen, report = rec()
+        r2 = vs.render(p, report, client)                                       # same request: served from cache
+        assert r2["folder"] == r1["folder"] and (folder / "Malayalam voice.wav").stat().st_mtime_ns == mtime
+        assert not any("Speaking" in s for _, s in seen)
+        assert r2["voice"]["lines"][0]["tone_sample"] == "shaped"
+        r3 = vs.render({**p, "tone": "sad", "script": "ശരി."}, rec()[1], client)  # different settings: new preview
+        assert r3["folder"] != r1["folder"]
+        with pytest.raises(engine.UserError, match="short line"):
+            vs.render({**p, "script": "അ" * (vs.MAX_PREVIEW + 1)}, rec()[1], client)
+
+    def test_old_previews_are_pruned(self, client, voices, monkeypatch):
+        monkeypatch.setattr(vs, "KEEP_PREVIEWS", 2)
+        for i in range(4):
+            vs.render({"script": f"വരി {'അ' * (i + 1)}.", "preview": True}, rec()[1], client)
+        assert len([d for d in vs.previews_dir().iterdir() if d.is_dir()]) <= 3
+
+    def test_natural_sounds_start_an_emotional_passage(self):
+        script = "[sad] അവൻ പോയി.\n[sad] ഇനി വരില്ല.\n[surprised] അയ്യോ!\n[angry] പോ!\n[sighs] [sad] ശരി."
+        lines, _ = vs.build_plan(vs.read_request({"script": script, "intensity": 60}))
+        texts = [ln["text"] for ln in lines]
+        assert texts[0].startswith("[sigh] ") and not texts[1].startswith("[")       # once per passage
+        assert texts[2].startswith("[surprise-oh] ") and not texts[3].startswith("[")  # no sound for angry
+        assert texts[4].count("[sigh]") == 1                                          # its own sound is kept, not doubled
+        off, _ = vs.build_plan(vs.read_request({"script": script, "sounds": False}))
+        assert not any(ln["text"].startswith("[sigh]") for ln in off[:2])
+        low, _ = vs.build_plan(vs.read_request({"script": script, "intensity": 20}))
+        assert not low[0]["text"].startswith("[")
+
+    def test_every_tone_has_an_acting_line(self):
+        for t in vt.listing():
+            assert t["line"] and t["tip"]
+            assert vp.clean_transcript(t["line"]) == t["line"]        # usable as the transcript of its recording
+
+    def test_long_line_is_spoken_in_parts(self, client, voices):
+        long = "ഇത് ഒരു വളരെ നീണ്ട വാക്യമാണ്, " * 12 + "അവസാനം. രണ്ടാമത്തെ വാക്യം."
+        lines, _ = vs.build_plan(vs.read_request({"script": long}))
+        assert len(lines) > 1 and all(len(ln["text"]) <= vs.CHUNK for ln in lines)
+        assert len({ln["seed"] for ln in lines}) == len(lines)
 
     def test_cancel(self, client, voices):
         with pytest.raises(Exception, match="Stopped"):

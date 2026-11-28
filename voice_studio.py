@@ -29,6 +29,9 @@ from voice_engine import VoiceEngineError
 SR = 24000
 MAX_SCRIPT = 20000
 MAX_LINES = 300
+MAX_PREVIEW = 400
+KEEP_PREVIEWS = 40
+CHUNK = 200          # characters: longer lines are spoken in sentence-sized parts (the model rushes long input)
 QUALITY = {"fast": 16, "best": 32}
 LAUGH_TEXT = {"giggle": "[laughter] ഹി ഹി ഹി.", "laugh": "[laughter] ഹ ഹ ഹ ഹ.",
               "big": "[laughter] ഹ ഹ ഹ ഹ ഹ ഹ! [laughter] ഹ ഹ ഹ!"}
@@ -59,22 +62,30 @@ def read_request(p):
         raise engine.UserError("Invalid character voices.")
     cast = {str(k)[:40]: _voice_id(v, f"'{k}'") for k, v in cast.items()}
     tone = engine.choice(p, "tone", list(vt.TONES), "neutral")
+    preview = p.get("preview") is True
+    if preview and len(script) > MAX_PREVIEW:
+        raise engine.UserError(f"A preview is for a short line (up to {MAX_PREVIEW} characters).")
     return {
-        "script": script, "voice": voice, "cast": cast, "tone": tone,
+        "script": script, "voice": voice, "cast": cast, "tone": tone, "preview": preview,
+        "sounds": p.get("sounds", True) is not False,
         "intensity": engine.number(p, "intensity", 0, 100, 60),
         "speed": engine.number(p, "speed", 0.5, 2.0, 1.0),
         "pitch": engine.number(p, "pitch", -6, 6, 0),
         "volume": engine.number(p, "volume", -12, 6, 0),
         "pause": engine.number(p, "pause", 0.25, 3.0, 1.0),
-        "quality": engine.choice(p, "quality", list(QUALITY), "fast"),
-        "format": engine.choice(p, "format", engine.FORMATS, "wav"),
+        "quality": "fast" if preview else engine.choice(p, "quality", list(QUALITY), "fast"),
+        "format": "wav" if preview else engine.choice(p, "format", engine.FORMATS, "wav"),
         "seed": int(engine.number(p, "seed", 0, 2**31 - 1, 1234)),
     }
+
+
+NATURAL_SOUNDS = {"sad": "[sigh]", "crying": "[sigh]", "surprised": "[surprise-oh]", "fearful": "[surprise-ah]"}
 
 
 def build_plan(req):
     steps, warnings = ss.parse(req["script"])
     lines = []
+    last_tone = None
     for i, s in enumerate(steps):
         if s["kind"] == "pause":
             lines.append({"kind": "pause", "seconds": s["seconds"] * req["pause"]})
@@ -85,10 +96,20 @@ def build_plan(req):
             continue
         tone = s["emotion"] if s["emotion"] != "neutral" else req["tone"]
         voice = req["cast"].get(s["speaker"]) or req["voice"]       # unnamed quoted lines use cast["voice"] if set
-        text = ss.numbers_to_words(s["text"], warnings)
+        text = ss.tidy_for_speech(ss.numbers_to_words(s["text"], warnings))
+        # a human starts a sad passage with a sigh, a surprised one with a gasp: the voice model performs these
+        # itself. Only once at the start of a passage in that tone, and only if the line has no sound of its own.
+        if (req["sounds"] and req["intensity"] >= 40 and tone in NATURAL_SOUNDS and tone != last_tone
+                and "[" not in text):
+            text = f"{NATURAL_SOUNDS[tone]} {text}"
+        last_tone = tone
         pause = (s["pause_after"] + vt.extra_pause(tone, req["intensity"])) * req["pause"]
-        lines.append({"kind": "speech", "text": text, "voice": voice, "tone": tone, "effect": s.get("effect"),
-                      "pause_after": pause, "seed": req["seed"] + i, "speaker": s["speaker"]})
+        parts = ss.split_for_speech(text, CHUNK)
+        for k, part in enumerate(parts):
+            last = k == len(parts) - 1
+            lines.append({"kind": "speech", "text": part, "voice": voice, "tone": tone, "effect": s.get("effect"),
+                          "pause_after": pause if last else 0.3 * req["pause"], "seed": req["seed"] + i + 1000 * k,
+                          "speaker": s["speaker"]})
     if not any(x["kind"] == "speech" for x in lines):
         raise engine.UserError("There is nothing to say: the text only has tags.")
     if sum(x["kind"] == "speech" for x in lines) > MAX_LINES:
@@ -181,15 +202,27 @@ def render(params, report, client, previous=None, cancelled=lambda: False):
     else:
         req = read_request(params)
         lines, warnings = build_plan(req)
-        folder, _ = engine.job_dir("Malayalam voice", "voice")
-        if (folder / "lines").exists():                         # two jobs in the same second: keep them apart
-            folder = Path(f"{folder} {uuid.uuid4().hex[:4]}")
-            folder.mkdir()
-        (folder / "lines").mkdir()
         todo = [i for i, ln in enumerate(lines) if ln["kind"] == "speech"]
 
     report(0.02, "Preparing voices...")
     metas = {v: ensure_voice(v, client, report) for v in {lines[i]["voice"] for i in todo}}
+    if not previous:
+        if req.get("preview"):
+            folder = previews_dir() / _preview_key(req, lines, metas)
+            if (folder / "plan.json").is_file() and (folder / "Malayalam voice.wav").is_file():
+                report(0.99, "Done")                            # heard this exact preview before: instant
+                saved = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+                os.utime(folder)                                # recently used: pruned last
+                return _finish(folder, req, saved["lines"], saved.get("warnings", []), folder / "Malayalam voice.wav")
+            shutil.rmtree(folder, ignore_errors=True)
+            folder.mkdir(parents=True)
+            _prune_previews()
+        else:
+            folder, _ = engine.job_dir("Malayalam voice", "voice")
+            if (folder / "lines").exists():                     # two jobs in the same second: keep them apart
+                folder = Path(f"{folder} {uuid.uuid4().hex[:4]}")
+                folder.mkdir()
+        (folder / "lines").mkdir()
     items, exact = [], {}
     for i in todo:
         ln = lines[i]
@@ -248,9 +281,39 @@ def render(params, report, client, previous=None, cancelled=lambda: False):
         old.unlink()
     out = engine.save_audio(full, folder / "Malayalam voice", sr=SR, fmt=req["format"])
     report(0.99, "Done")
+    return _finish(folder, req, lines, warnings, out)
+
+
+def previews_dir():
+    """Short previews live under the output folder (so they can be played) but apart from real results."""
+    return engine.OUT / ".previews"
+
+
+def _preview_key(req, lines, metas):
+    """Same spoken lines (after number and punctuation handling), voices, tones and settings, and the same voice
+    samples -> the same preview, served from cache. Keyed on the processed lines, so improving the text handling
+    never replays an old take."""
+    import hashlib
+    stamp = {v: sorted((t, vp.tone_path(v, t).stat().st_mtime_ns if vp.tone_path(v, t).is_file() else 0)
+                       for t in m.get("tones", {})) for v, m in metas.items()}
+    keys = ("intensity", "speed", "pitch", "volume", "pause")
+    blob = json.dumps([{k: req[k] for k in keys}, lines, stamp], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode()).hexdigest()[:20]
+
+
+def _prune_previews():
+    d = previews_dir()
+    olds = sorted((p for p in d.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
+    for p in olds[:-KEEP_PREVIEWS]:
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def _finish(folder, req, lines, warnings, out):
+    info = sf.info(str(out))
     res = engine._result(folder, [("voice", out)])
     res["voice"] = {
-        "seconds": round(len(full) / SR, 1), "warnings": warnings, "disclosure": DISCLOSURE,
+        "preview": bool(req.get("preview")),
+        "seconds": round(info.frames / info.samplerate, 1), "warnings": warnings, "disclosure": DISCLOSURE,
         "lines": [{"index": i, "kind": ln["kind"], "text": ln.get("text"), "tone": ln.get("tone"),
                    "voice": ln.get("voice"), "speaker": ln.get("speaker"), "effect": ln.get("effect"),
                    "tone_sample": ln.get("tone_sample"), "seconds": ln.get("seconds")}

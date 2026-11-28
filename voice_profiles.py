@@ -54,6 +54,9 @@ def clean_transcript(text):
     text = " ".join(unicodedata.normalize("NFC", text).split())
     if len(text) < 2:
         raise ProfileError("Type the exact words spoken in the recording.")
+    if re.search(r"\[[^\[\]]{1,40}\]", text) or re.match(r"^[^\"“:]{1,40}:\s*[\"“]", text):
+        raise ProfileError("Type only the words spoken in the recording: no [tags] and no 'Name:' labels. "
+                           "The story goes in the script box.")
     if len(text) > 400:
         raise ProfileError("The transcript is too long: use a 3-10 second recording of one or two sentences.")
     if malayalam_ratio(text) < 0.6:
@@ -198,6 +201,9 @@ def record_tone(pid, tone, transcript, report):
 
 def remove_tone(pid, tone):
     meta = _read(pid)
+    if tone in meta["tones"] and len(meta["tones"]) == 1:
+        raise ProfileError("This is the voice's only sample: without it the voice can't speak. "
+                           "Delete the voice instead, or add another recording first.")
     if tone == "neutral" and len(meta["tones"]) > 1:
         raise ProfileError("Remove the other tones first; the neutral sample is the voice itself.")
     tone_path(pid, tone).unlink(missing_ok=True)
