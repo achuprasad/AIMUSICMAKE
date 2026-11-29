@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.2 — 2026-11-29
 
 ### Fixed (Malayalam Voice Studio)
 - **"LibsndfileError: Error opening … 000.raw.wav"** after pressing Stop, or after Live preview replaced a preview

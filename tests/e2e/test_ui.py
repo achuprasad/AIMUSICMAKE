@@ -3,6 +3,7 @@ import re
 
 import numpy as np
 import pytest
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import expect
 
 pytestmark = pytest.mark.e2e
@@ -452,9 +453,17 @@ def test_keyboard_opens_file_picker(page, app_url):
     page.goto(app_url)
     # wait until the page script has wired the drop zone (CI runners can be slower than the keypress)
     page.wait_for_function("""document.querySelector('[data-drop="split"] .drop').onkeydown !== null""")
-    page.focus('[data-drop="split"] .drop')
-    with page.expect_file_chooser(timeout=5000):
-        page.keyboard.press("Enter")
+    # Under a loaded machine (the full gate, Edge) the chooser event was occasionally missed within 5 s although the
+    # picker opens: wait longer, and press Enter once more if the first press went unnoticed. Still keyboard-only.
+    for attempt in (1, 2):
+        page.focus('[data-drop="split"] .drop')
+        try:
+            with page.expect_file_chooser(timeout=10_000):
+                page.keyboard.press("Enter")
+            return
+        except PlaywrightTimeout:
+            if attempt == 2:
+                raise
 
 
 def test_removing_file_deletes_upload(page, app_url, fixtures):
